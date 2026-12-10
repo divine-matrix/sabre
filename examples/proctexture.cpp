@@ -1,4 +1,5 @@
 #include "sabre/core/core.h"
+#include "sabre/core/image.h"
 #include "sabre/render/init.h"
 #include "sabre/render/texture.h"
 #include "sabre/render/window.h"
@@ -34,7 +35,10 @@ void DrawTextureInspector(sabre::render::TextureRectSystem &sys,
     return;
   }
 
-  const uint32_t slot = sabre::render::getSlot(sys, texHandle);
+  // FIX: Use templated getSlot<TextureRectSystem> instead of non-template
+  // getSlot.
+  const uint32_t slot =
+      sabre::core::getSlot<sabre::render::TextureRectSystem>(sys, texHandle);
   if (slot != sabre::render::kInvalidSlot) {
     ImGui::Text("Handle: %u  |  Slot: %u  |  Size: %ux%u", texHandle, slot,
                 sys.width[slot], sys.height[slot]);
@@ -91,7 +95,7 @@ int main() {
   SDL_GLContext glContext = windowSystem.window_pool[winId].gl_context;
 
   // 3. Initialize ImGui via our clean helper
-  if (!sabre::debug::InitImGui(window, glContext)) {
+  if (!sabre::ui::InitImGui(window, glContext)) {
     std::cerr << "InitImGui failed\n";
     sabre::render::DestroyWindow(windowSystem, winId);
     sabre::core::Quit();
@@ -110,7 +114,10 @@ int main() {
 
   // Set initial transform (centered in the right half of the 960x600 window,
   // scaled 5x to match your old 320x320 renderRect)
-  const uint32_t initialSlot = sabre::render::getSlot(texSystem, texHandle);
+  // FIX: Use templated getSlot<TextureRectSystem> for initial transform setup.
+  const uint32_t initialSlot =
+      sabre::core::getSlot<sabre::render::TextureRectSystem>(texSystem,
+                                                             texHandle);
   if (initialSlot != sabre::render::kInvalidSlot) {
     texSystem.isRendered[initialSlot] = true;
     auto &t = texSystem.transform[initialSlot];
@@ -138,7 +145,7 @@ int main() {
     lastCounter = nowCounter;
 
     while (SDL_PollEvent(&event)) {
-      sabre::debug::ProcessImGuiEvent(event);
+      sabre::ui::ProcessImGuiEvent(event);
       if (event.type == SDL_EVENT_QUIT) {
         isRunning = false;
       } else if (event.type == SDL_EVENT_KEY_DOWN &&
@@ -148,7 +155,10 @@ int main() {
     }
 
     // Update rotation transform
-    const uint32_t slot = sabre::render::getSlot(texSystem, texHandle);
+    // FIX: Use templated getSlot<TextureRectSystem> inside the frame loop.
+    const uint32_t slot =
+        sabre::core::getSlot<sabre::render::TextureRectSystem>(texSystem,
+                                                               texHandle);
     if (slot != sabre::render::kInvalidSlot && controlState.autoRotate) {
       texSystem.transform[slot].rot += controlState.rotationSpeed * dt;
       if (texSystem.transform[slot].rot > 360.0f) {
@@ -188,10 +198,10 @@ int main() {
     // Build & render ImGui Inspector + Profiler
     {
       SABRE_PROFILE_SCOPE("ImGui Debug UI");
-      sabre::debug::BeginImGuiFrame();
+      sabre::ui::BeginImGuiFrame();
       DrawTextureInspector(texSystem, texHandle, controlState);
       sabre::debug::Profiler::Get().DrawImGuiWindow();
-      sabre::debug::EndImGuiFrame();
+      sabre::ui::EndImGuiFrame();
     }
 
     sabre::debug::Profiler::Get().EndFrame();
@@ -199,10 +209,10 @@ int main() {
   }
 
   // 6. Clean shutdown
-  sabre::render::shutdownProcTextureRenderer();
+  sabre::render::shutdownTextureRectRenderer();
   sabre::render::destroyTextureRect(texSystem, texHandle);
 
-  sabre::debug::ShutdownImGui();
+  sabre::ui::ShutdownImGui();
   sabre::render::DestroyWindow(windowSystem, winId);
   sabre::core::Quit();
 

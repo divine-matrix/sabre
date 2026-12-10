@@ -9,3 +9,8 @@ CMakeFiles/
 CMakeUserPresets.json
 **/.DS_Store
 .DS_Store
+install/
+install/*
+assets/sprites/texturerect.ase
+*.ase
+*.zip

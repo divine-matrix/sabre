@@ -7,7 +7,7 @@
 
 namespace sabre::core {
 
-std::string LoadFile(GlobalContext gctx, const std::string &path) {
+std::string loadFile(GlobalContext gctx, const std::string &path) {
   std::filesystem::path p(gctx.project_dir + path);
   auto size = std::filesystem::file_size(p);
   std::string content(size, '\0');
@@ -16,75 +16,41 @@ std::string LoadFile(GlobalContext gctx, const std::string &path) {
   return content;
 }
 
-template <typename T> uint32_t getFreeTextureHandle(T &sys) {
-  uint32_t handleId = kInvalidHandle;
+void saveFile(GlobalContext gctx, const std::string path,
+              const std::string &file, bool append) {
+  std::filesystem::path p(gctx.project_dir + path);
 
-  if (!sys.freeHandles.empty()) {
-    handleId = sys.freeHandles.back();
-    sys.freeHandles.pop_back();
-  } else {
-    if (sys.currentHandle == kInvalidHandle) {
-      return kInvalidHandle;
-    }
-    handleId = sys.currentHandle;
-    ++sys.currentHandle;
-  }
+  // Choose the mode inline so outFile stays in the function's scope
+  std::ofstream outFile(p, append ? std::ios::app : std::ios::trunc);
 
-  const uint32_t newSlotIndex = static_cast<uint32_t>(sys.slotToHandle.size());
-
-  if (handleId >= sys.handleToSlot.size()) {
-    sys.handleToSlot.resize(static_cast<size_t>(handleId) + 1, kInvalidSlot);
-  }
-  sys.handleToSlot[handleId] = newSlotIndex;
-
-  if (newSlotIndex >= sys.slotToHandle.size()) {
-    sys.slotToHandle.resize(static_cast<size_t>(newSlotIndex) + 1,
-                            kInvalidHandle);
-  }
-  sys.slotToHandle[newSlotIndex] = handleId;
-
-  return handleId;
-}
-
-template <typename T> void releaseTextureHandle(T &sys, uint32_t handle) {
-  if (handle >= sys.handleToSlot.size()) {
-    std::cerr << "releaseTextureHandle: Handle " << handle << " does not exist."
-              << std::endl;
+  if (!outFile) {
+    std::cout << "File could not be opened at: " << p.filename() << std::endl;
     return;
   }
 
-  const uint32_t slot = sys.handleToSlot[handle];
-  if (slot == kInvalidSlot) {
-    return;
-  }
-
-  if (slot < sys.slotToHandle.size()) {
-    sys.slotToHandle[slot] = kInvalidHandle;
-  }
-  sys.handleToSlot[handle] = kInvalidSlot;
-  sys.freeHandles.push_back(handle);
+  outFile << file;
+  outFile.close();
 }
 
-template <typename T> uint32_t getSlot(T &sys, uint32_t handle) {
-  if (handle >= sys.handleToSlot.size()) {
-    sabre::log::error("Handle does not have correlated slot");
-    return kInvalidSlot;
-  }
-
-  const uint32_t slotIndex = sys.handleToSlot[handle];
-  if (slotIndex == kInvalidSlot || slotIndex >= sys.slotToHandle.size() ||
-      sys.slotToHandle[slotIndex] != handle) {
-    return kInvalidSlot;
-  }
-
-  return slotIndex;
-}
-
-template <typename T> uint32_t getHandle(T &texSystem, uint32_t slot) {
-  if (slot >= texSystem.slotToHandle.size()) {
-    return kInvalidHandle;
-  }
-  return texSystem.slotToHandle[slot];
+void ensureDefaultShaders(GlobalContext gctx) {
+  saveFile(gctx, "shaders/texturerect.vert",
+           "#version 330 corelayout (location = 0) in vec2 aPos;layout "
+           "(location = 1) in vec2 aTexCoord;out vec2 vTexCoord;\n\nuniform "
+           "mat4 projection;\nuniform mat4 model;\n\nvoid main() {\n    "
+           "gl_Position = projection * model * vec4(aPos, 0.0, 1.0);\n    "
+           "vTexCoord = aTexCoord;\n}\n",
+           false);
+  saveFile(gctx, "shaders/texturerect.frag",
+           "#version 150 core\n"
+           "in vec2 vTexCoord;\n"
+           "out vec4 fragColor;\n"
+           "uniform sampler2D uTexture;\n"
+           "\n"
+           "void main() \n{"
+           "  fragColor = texture(uTexture, vTexCoord);\n"
+           "}\n",
+           false);
+  log::info("Wrote shader info to shader files in res://shaders");
 }
 
 } // namespace sabre::core

@@ -3,9 +3,8 @@
 #include <OpenGL/gltypes.h>
 #include <string>
 namespace sabre::core {
-GLuint LoadShader(GlobalContext gctx, const std::string &path,
-                        GLenum type) {
-  std::string src = LoadFile(gctx, path);
+GLuint LoadShader(GlobalContext gctx, const std::string &path, GLenum type) {
+  std::string src = loadFile(gctx, path);
   const char *source = src.c_str();
   GLuint s = glCreateShader(type);
   glShaderSource(s, 1, &source, nullptr);

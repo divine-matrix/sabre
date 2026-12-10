@@ -12,10 +12,6 @@
 
 namespace sabre::render {
 
-struct TextureBuffer {
-  std::vector<uint32_t> buffer;
-};
-
 constexpr uint32_t kInvalidSlot = std::numeric_limits<uint32_t>::max();
 constexpr uint32_t kInvalidHandle = std::numeric_limits<uint32_t>::max();
 
@@ -33,7 +29,7 @@ struct TextureRectSystem {
   std::vector<bool> isDirty;
   std::vector<bool> isRendered;
   // NOTE: Texture buffer stuff
-  std::vector<TextureBuffer> buffers;
+  std::vector<core::TextureBuffer> buffers;
   // Currently unused
   // std::vector<uint32_t> bufferIndex;
   std::vector<GLuint> glTextureId;
@@ -89,7 +85,7 @@ void RenderTextureRect(const sabre::core::GlobalContext &gctx,
 void RenderTextureRects(const sabre::core::GlobalContext &gctx,
                         SDL_Window *window, TextureRectSystem &sys);
 
-void shutdownProcTextureRenderer();
+void shutdownTextureRectRenderer();
 
 void destroyTextureRect(TextureRectSystem &sys, uint32_t id);
 

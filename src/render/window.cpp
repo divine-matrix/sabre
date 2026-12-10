@@ -1,4 +1,3 @@
-
 #include "sabre/render/window.h"
 #include "sabre/render/init.h"
 #include "sabre/render/texture.h"
@@ -23,10 +22,15 @@ uint32_t WindowSystemData::GetWindowIndexBySdlId(uint32_t sdl_id) {
 WindowID CreateWindow(WindowSystemData &window_system, const char *title,
                       uint32_t a_width, uint32_t a_height,
                       uint64_t custom_flags) {
-  // Configure OpenGL 3.3 Core context attributes before creating the window
-  SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
-  SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
+  // NOTE: Request OpenGL 4.1 Core Profile before creating the SDL3
+  // window/context on macOS 11.
   SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+  SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4);
+  SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1);
+#ifdef __APPLE__
+  SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS,
+                      SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG);
+#endif
   SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
 
   Window win{};
@@ -34,9 +38,9 @@ WindowID CreateWindow(WindowSystemData &window_system, const char *title,
   win.height = a_height;
   SDL_strlcpy(win.title, title ? title : "", sizeof(win.title));
 
-  const uint64_t final_flags = custom_flags | SDL_WINDOW_OPENGL;
+  const uint64_t finalFlags = custom_flags | SDL_WINDOW_OPENGL;
   win.handle = SDL_CreateWindow(win.title, static_cast<int>(win.width),
-                                static_cast<int>(win.height), final_flags);
+                                static_cast<int>(win.height), finalFlags);
   if (win.handle == nullptr) {
     SDL_Log("Failed to create window: %s", SDL_GetError());
     return kInvalidWindowID;
@@ -60,13 +64,26 @@ WindowID CreateWindow(WindowSystemData &window_system, const char *title,
     SDL_DestroyWindow(win.handle);
     return kInvalidWindowID;
   }
-  glGetError(); // Clear harmless GL_INVALID_ENUM set by glewExperimental
+  glGetError(); // NOTE: Clear harmless GL_INVALID_ENUM set by glewExperimental.
+
+  // NOTE: Log active OpenGL and GLSL versions to verify Core Profile
+  // activation.
+  const GLubyte *glVersion = glGetString(GL_VERSION);
+  const GLubyte *glslVersion = glGetString(GL_SHADING_LANGUAGE_VERSION);
+  std::cout << "OpenGL Version: "
+            << (glVersion ? reinterpret_cast<const char *>(glVersion)
+                          : "unknown")
+            << "\n";
+  std::cout << "GLSL Version: "
+            << (glslVersion ? reinterpret_cast<const char *>(glslVersion)
+                            : "unknown")
+            << "\n";
 
   win.sdl_id = SDL_GetWindowID(win.handle);
-  const WindowID new_id =
+  const WindowID newId =
       static_cast<WindowID>(window_system.window_pool.size());
   window_system.window_pool.push_back(win);
-  return new_id;
+  return newId;
 }
 
 void DestroyWindow(WindowSystemData &window_system, WindowID win_idx) {
